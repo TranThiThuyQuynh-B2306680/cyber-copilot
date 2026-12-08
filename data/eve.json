@@ -1,0 +1,3 @@
+{"timestamp":"2026-12-08T09:00:00+07:00","event_type":"alert","src_ip":"192.0.2.10","dest_ip":"198.51.100.10","dest_port":443,"proto":"TCP","alert":{"signature":"DEMO Possible port scanning","category":"Network scanning","severity":2}}
+{"timestamp":"2026-12-08T09:05:00+07:00","event_type":"alert","src_ip":"192.0.2.20","dest_ip":"198.51.100.53","dest_port":53,"proto":"UDP","alert":{"signature":"DEMO Suspicious DNS query","category":"Suspicious DNS","severity":2}}
+{"timestamp":"2026-12-08T09:10:00+07:00","event_type":"alert","src_ip":"192.0.2.30","dest_ip":"198.51.100.22","dest_port":22,"proto":"TCP","alert":{"signature":"DEMO Possible SSH brute force","category":"Suspicious authentication activity","severity":2}}
