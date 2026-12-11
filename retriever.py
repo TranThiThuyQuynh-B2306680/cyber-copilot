@@ -5,7 +5,7 @@ from parser import load_alerts
 
 
 def retrieve_context(alert, collection, top_k=3):
-    """Find relevant knowledge-base sections for one parsed alert."""
+    """Rank playbook sections registered for the alert signature."""
     signature = alert["signature"]
     category = alert.get("category") or ""
     query = f"{signature} {category}".strip()
@@ -13,6 +13,7 @@ def retrieve_context(alert, collection, top_k=3):
     results = collection.query(
         query_texts=[query],
         n_results=top_k,
+        where={"alert_signature": signature},
         include=["documents", "metadatas", "distances"],
     )
 
@@ -43,7 +44,10 @@ if __name__ == "__main__":
     for alert in alerts:
         print(f"\nAlert: {alert['signature']}")
 
-        for rank, match in enumerate(retrieve_context(alert, collection), start=1):
+        matches = retrieve_context(alert, collection)
+        if not matches:
+            print("  No matching playbook for this alert signature.")
+        for rank, match in enumerate(matches, start=1):
             print(f"  {rank}. {match['source_file']}")
             print(f"     Section: {match['section']}")
             print(f"     Distance: {match['distance']:.4f}")

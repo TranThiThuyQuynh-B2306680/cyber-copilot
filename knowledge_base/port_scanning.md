@@ -69,22 +69,33 @@ These examples are hypothetical. Use only the evidence supplied for the incident
 
 ### 7.1. Read-only investigation commands
 
-**Environment:** PowerShell on the analyst workstation, from the project root. The first query locates the project alert. The second counts records by destination and port for the example source [4].
+**Environment.** Run in PowerShell on the analyst workstation. Copy the
+`$logPath` and `$sourceIp` assignments printed by `triage.py` before running
+this block. The first query shows matching port-scanning alerts for the
+selected source. The second summarizes records for that source across the file.
 
 ```powershell
-$events = Get-Content -LiteralPath .\data\eve.json | ConvertFrom-Json
+$events = Get-Content -LiteralPath $logPath | ConvertFrom-Json
 
 $events |
-    Where-Object { $_.alert.signature -eq 'DEMO Possible port scanning' } |
+    Where-Object {
+        $_.event_type -eq 'alert' -and
+        $_.src_ip -eq $sourceIp -and
+        $_.alert.signature -eq 'DEMO Possible port scanning'
+    } |
     Select-Object timestamp, src_ip, dest_ip, dest_port, proto
 
 $events |
-    Where-Object { $_.src_ip -eq '192.0.2.10' -and $null -ne $_.dest_port } |
-    Group-Object dest_ip, dest_port |
+    Where-Object {
+        $_.src_ip -eq $sourceIp -and $null -ne $_.dest_port
+    } |
+    Group-Object event_type, dest_ip, dest_port |
     Select-Object Name, Count
 ```
 
-**Expected result:** The bundled export contains one matching record for `198.51.100.10` on TCP port `443`. `Count` measures records in the selected export. For a larger dataset, select the incident time window first.
+**Interpretation.** `Count` is the number of records in each group across the
+selected file. For incident correlation, narrow the review to the alert time
+window and use flow identifiers where available to identify distinct flows.
 
 ### 7.2. Controlled containment / remediation guidance (only after verification)
 
@@ -121,6 +132,8 @@ $active | Get-NetFirewallPortFilter | Select-Object Protocol, LocalPort
 **Verify the outcome.** Confirm that an approved client can still reach the service. The bundled alert shows one destination port and provides insufficient evidence to apply a block.
 
 ## 8. Project Example and Expected Copilot Output
+
+> **Demo fixture.** The timestamps, IP addresses, and conclusions below apply only to the bundled `data/eve.json` example. Use the current input log as the evidence for each incident.
 
 - **Observed evidence:** At `2026-12-08T09:00:00+07:00`, Suricata recorded TCP traffic from `192.0.2.10` to `198.51.100.10:443` with signature `DEMO Possible port scanning`, category `Network scanning`, and rule severity `2`.
 - **Assessment:** Possible service discovery. The supplied export shows one destination and one port. The wider pattern, authorization, and access outcome remain unknown. Incident priority is pending corroboration.

@@ -72,29 +72,52 @@ These examples require host evidence. The project dataset contains a network ale
 
 #### Inspect the network alert on the analyst workstation
 
-**Environment:** PowerShell on Windows, from the repository root [6]. Use this query to identify the destination and the time window for the host-log request.
+**Environment.** Run in PowerShell on the analyst workstation. Set `$logPath`
+and `$sourceIp` using the assignments printed by `triage.py`. This query lists
+matching SSH alerts for the selected source [6].
 
 ```powershell
-Get-Content -LiteralPath .\data\eve.json |
+Get-Content -LiteralPath $logPath |
     ConvertFrom-Json |
-    Where-Object { $_.alert.signature -eq 'DEMO Possible SSH brute force' } |
+    Where-Object {
+        $_.event_type -eq 'alert' -and
+        $_.src_ip -eq $sourceIp -and
+        $_.alert.signature -eq 'DEMO Possible SSH brute force'
+    } |
     Select-Object timestamp, src_ip, dest_ip, dest_port, proto
 ```
 
-**Expected result:** One TCP alert identifies the source and destination. It supplies no username, authentication method, or login outcome.
+**Interpretation.** Identify the relevant row using the timestamp and
+destination shown in Observed evidence. Use those values to select the target
+host and journal time window. Matching rows are network alerts. Authentication
+details require host records.
 
 #### Inspect authentication records on the destination Ubuntu server
 
-**Environment:** Bash on the destination Ubuntu server, using an account permitted to read the systemd journal. This example assumes OpenSSH logs under `ssh.service`. The demo time `09:10 +07:00` is `02:10 UTC`. The query covers five minutes on either side [4, 5].
+**Environment.** Run in Bash on the destination Ubuntu server using an account
+allowed to read its systemd journal. The command below assumes OpenSSH logs
+under `ssh.service` [4, 5].
+
+**Time window.** Convert the selected alert timestamp to UTC. Enter a start and
+end time around that event, for example five minutes before and after it.
 
 ```bash
-journalctl -u ssh.service \
-  --since '2026-12-08 02:05:00 UTC' \
-  --until '2026-12-08 02:15:00 UTC' \
-  --utc --no-pager
+read -r -p 'Start time in UTC (YYYY-MM-DD HH:MM:SS UTC): ' start_utc
+read -r -p 'End time in UTC (YYYY-MM-DD HH:MM:SS UTC): ' end_utc
+
+if [ -n "$start_utc" ] && [ -n "$end_utc" ]; then
+  journalctl -u ssh.service --since "$start_utc" --until "$end_utc" \
+    --utc --no-pager
+else
+  printf '%s\n' 'Enter both timestamps to run the query.'
+fi
 ```
 
-**Interpretation:** Review source, account, method, and result in chronological order. If the query returns no rows, check the server, unit, interval, permissions, retention, and centralized logging. The bundled repository contains no target-host journal.
+**Interpretation.** Compare the source IP, account, authentication method, and
+outcome in the returned records. If the query returns no rows, verify the host,
+service unit, time window, permissions, and log retention. The simulated EVE
+file supplies network events. Host authentication records come from the server
+journal or a centralized log source.
 
 ### 7.2. Controlled containment / remediation guidance (only after verification)
 
@@ -121,6 +144,8 @@ sudo journalctl -u ssh.service --since '5 minutes ago' --no-pager
 **Choose the action from the evidence.** A stale job credential calls for correcting the job and checking its next run. An unexplained successful login calls for account and active-session review. The bundled network alert calls for the authentication-log query in Section 7.1.
 
 ## 8. Project Example and Expected Copilot Output
+
+> **Demo fixture.** The timestamps, IP addresses, and conclusions below apply only to the bundled `data/eve.json` example. Use the current input log as the evidence for each incident.
 
 - **Observed evidence:** At `2026-12-08T09:10:00+07:00`, Suricata recorded TCP traffic from `192.0.2.30` to `198.51.100.22:22`, with signature `DEMO Possible SSH brute force`, category `Suspicious authentication activity`, and rule severity `2`.
 - **Assessment:** Possible SSH password guessing. The usernames, methods, number of failures, and login outcomes are unknown. Incident priority is pending host evidence.

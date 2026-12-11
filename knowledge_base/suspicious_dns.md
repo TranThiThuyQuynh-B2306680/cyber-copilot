@@ -70,25 +70,35 @@ These examples illustrate possible outcomes. The bundled alert supplies no queri
 
 ### 7.1. Read-only investigation commands
 
-**Environment:** PowerShell on the analyst workstation, from the project root. The first query finds the alert. The second searches for decoded DNS events in both directions for the example client [4, 5].
+**Environment.** Run in PowerShell on the analyst workstation. Set `$logPath`
+and `$sourceIp` using the assignments printed by `triage.py`. The first query
+shows DNS alerts for the selected source. The second searches for decoded DNS
+events involving that IP in either direction [4, 5].
 
 ```powershell
-$events = Get-Content -LiteralPath .\data\eve.json | ConvertFrom-Json
+$events = Get-Content -LiteralPath $logPath | ConvertFrom-Json
 
 $events |
-    Where-Object { $_.alert.signature -eq 'DEMO Suspicious DNS query' } |
+    Where-Object {
+        $_.event_type -eq 'alert' -and
+        $_.src_ip -eq $sourceIp -and
+        $_.alert.signature -eq 'DEMO Suspicious DNS query'
+    } |
     Select-Object timestamp, src_ip, dest_ip, dest_port, proto
 
 $events |
     Where-Object {
         $_.event_type -eq 'dns' -and
-        ($_.src_ip -eq '192.0.2.20' -or $_.dest_ip -eq '192.0.2.20')
+        ($_.src_ip -eq $sourceIp -or $_.dest_ip -eq $sourceIp)
     } |
     Select-Object timestamp, flow_id, src_ip, dest_ip, dns |
     ConvertTo-Json -Depth 8
 ```
 
-**Expected result:** The alert query returns UDP traffic to destination port `53`. The second query returns no rows in the supplied file. Request a decoded DNS export or resolver logs to identify the queried name and response.
+**Interpretation.** Use the alert timestamp and, when available, the flow
+identifier or DNS transaction details to correlate candidate records. An empty
+second result means the selected file contains no matching decoded DNS events.
+Check the resolver logs for the queried name and response.
 
 ### 7.2. Controlled containment / remediation guidance (only after verification)
 
@@ -109,6 +119,8 @@ Get-DnsClientCache |
 **Verify the outcome.** Test the approved application and check its resolver logs. For suspected malicious activity, preserve the DNS and endpoint evidence. The bundled alert contains no queried name and does not justify flushing the cache or blocking the resolver.
 
 ## 8. Project Example and Expected Copilot Output
+
+> **Demo fixture.** The timestamps, IP addresses, and conclusions below apply only to the bundled `data/eve.json` example. Use the current input log as the evidence for each incident.
 
 - **Observed evidence:** At `2026-12-08T09:05:00+07:00`, Suricata recorded UDP traffic from `192.0.2.20` to `198.51.100.53:53`, with signature `DEMO Suspicious DNS query`, category `Suspicious DNS`, and rule severity `2`.
 - **Assessment:** A DNS-related rule matched. The queried name, response, requesting application, and subsequent activity remain unknown. Incident priority is pending transaction evidence.
