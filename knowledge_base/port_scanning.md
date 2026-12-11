@@ -80,10 +80,11 @@ $events = Get-Content -LiteralPath $logPath | ConvertFrom-Json
 $events |
     Where-Object {
         $_.event_type -eq 'alert' -and
-        $_.src_ip -eq $sourceIp -and
-        $_.alert.signature -eq 'DEMO Possible port scanning'
+        $_.src_ip -eq $sourceIp
     } |
-    Select-Object timestamp, src_ip, dest_ip, dest_port, proto
+    Select-Object timestamp, src_ip, dest_ip,
+        dest_port, proto,
+        @{Name='signature';Expression={$_.alert.signature}}
 
 $events |
     Where-Object {

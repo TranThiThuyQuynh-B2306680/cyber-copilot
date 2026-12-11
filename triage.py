@@ -11,6 +11,8 @@ from build_index import CHROMA_DIR, COLLECTION_NAME, ROOT
 from parser import load_alerts
 from retriever import retrieve_context
 
+from signature_mapper import resolve_signature
+
 
 SYSTEM_INSTRUCTION = """
 You are a SOC analyst performing initial alert triage for an SME.
@@ -44,13 +46,17 @@ Return three short Markdown sections:
 Explain what the administrator should verify and where to look.
 The application displays CLI verification instructions separately.
 Do not generate commands or claim that an action was executed.
+
+Mapped playbooks provide investigative guidance only.
+Preserve the original IDS signature in the assessment.
+Do not treat a mapped signature as proof of an attack.
 """
 
 
 def get_verification_sections(alert, collection):
     """Get the read-only CLI sections for a known project signature."""
     rows = collection.get(
-        where={"alert_signature": alert["signature"]},
+        where={"alert_signature": resolve_signature(alert["signature"])},
         include=["documents", "metadatas"],
     )
 

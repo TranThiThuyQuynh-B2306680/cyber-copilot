@@ -2,18 +2,19 @@ import chromadb
 
 from build_index import CHROMA_DIR, COLLECTION_NAME, ROOT
 from parser import load_alerts
-
+from signature_mapper import resolve_signature
 
 def retrieve_context(alert, collection, top_k=3):
     """Rank playbook sections registered for the alert signature."""
     signature = alert["signature"]
+    lookup_signature = resolve_signature(signature)
     category = alert.get("category") or ""
     query = f"{signature} {category}".strip()
 
     results = collection.query(
         query_texts=[query],
         n_results=top_k,
-        where={"alert_signature": signature},
+        where={"alert_signature": lookup_signature},
         include=["documents", "metadatas", "distances"],
     )
 

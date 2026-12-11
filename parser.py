@@ -26,13 +26,18 @@ def load_alerts(path):
 
             alerts.append({
                 "timestamp": event.get("timestamp"),
+                "flow_id": event.get("flow_id"),
                 "src_ip": event.get("src_ip"),
+                "src_port": event.get("src_port"),
                 "dest_ip": event.get("dest_ip"),
                 "dest_port": event.get("dest_port"),
                 "protocol": event.get("proto"),
+                "app_proto": event.get("app_proto"),
+                "signature_id": alert.get("signature_id"),
                 "signature": alert["signature"],
                 "category": alert.get("category"),
                 "severity": alert.get("severity"),
+                "action": alert.get("action"),
             })
 
     return alerts
